@@ -1,0 +1,4 @@
+# Estado local e vídeos não vão para o repositório
+estado.ini
+Videos/
+*.mp4
