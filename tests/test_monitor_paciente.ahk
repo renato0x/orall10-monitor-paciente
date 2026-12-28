@@ -216,7 +216,45 @@ TestIdleReturnAndFloatingWidget() {
         AssertTrue(IsGuiVisible(MiniPanel), "Returning to video restores discreet MiniPanel pill")
         AssertTrue(!IsGuiVisible(ActiveBadge), "Returning to video hides red ActiveBadge")
         AssertEq(MainButton.Text, "ESPELHAR TELA", "MainButton resets to ESPELHAR TELA in video state")
+
+        ; Regression test: expand & collapse preserves exact MiniPanel position (default, dragged near edge, dragged center, dragged top-left)
+        WinGetPos(&mx0, &my0, , , MiniPanel.Hwnd)
+        OpenFloatingMenu()
+        CloseFloatingMenu()
+        WinGetPos(&mx1, &my1, , , MiniPanel.Hwnd)
+        AssertEq(mx1, mx0, "Default MiniPanel X preserved after expand/collapse")
+        AssertEq(my1, my0, "Default MiniPanel Y preserved after expand/collapse")
+
+        ; Drag MiniPanel 15px left near bottom-right corner (where Panel clamps on expand)
+        dragX := Max(20, mx0 - 15)
+        dragY := my0
+        WinMove(dragX, dragY, , , MiniPanel.Hwnd)
+        OpenFloatingMenu()
+        CloseFloatingMenu()
+        WinGetPos(&mx2, &my2, , , MiniPanel.Hwnd)
+        AssertEq(mx2, dragX, "Dragged MiniPanel X preserved after clamped Panel expand/collapse")
+        AssertEq(my2, dragY, "Dragged MiniPanel Y preserved after clamped Panel expand/collapse")
+
+        ; Drag MiniPanel to top-left corner (24, 24) and expand/collapse
+        WinMove(24, 24, , , MiniPanel.Hwnd)
+        OpenFloatingMenu()
+        CloseFloatingMenu()
+        WinGetPos(&mx3, &my3, , , MiniPanel.Hwnd)
+        AssertEq(mx3, 24, "Top-left MiniPanel X=24 preserved after expand/collapse")
+        AssertEq(my3, 24, "Top-left MiniPanel Y=24 preserved after expand/collapse")
+
+        ; Transition MiniPanel -> espelhar (ActiveBadge) -> video (MiniPanel) also preserves exact MiniPanel coordinates
+        CurrentMode := "espelhar"
+        UpdateMainButton()
+        CurrentMode := "video"
+        UpdateMainButton()
+        WinGetPos(&mx4, &my4, , , MiniPanel.Hwnd)
+        AssertEq(mx4, 24, "MiniPanel X preserved across ActiveBadge transition")
+        AssertEq(my4, 24, "MiniPanel Y preserved across ActiveBadge transition")
     } finally {
+        global WidgetCustomPos, LastShownGuiPos
+        WidgetCustomPos := false
+        LastShownGuiPos := Map()
         for g in [Panel, MiniPanel, ActiveBadge] {
             if IsObject(g)
                 try g.Destroy()

@@ -44,8 +44,9 @@ global PipGui := ""
 global WidgetAnchorRightOffset := 14
 global WidgetAnchorBottomOffset := 14
 global WidgetCustomPos := false
-global WidgetPosX := 0
-global WidgetPosY := 0
+global MiniPosX := 0
+global MiniPosY := 0
+global LastShownGuiPos := Map()
 
 global hMirrorThumb := 0
 global hPipThumb := 0
@@ -524,38 +525,92 @@ ActiveBadgeLabelForMode(mode) {
     return "■ TELA NO PACIENTE • VOLTAR"
 }
 
-PositionFloatingGui(guiObj) {
-    global WidgetCustomPos, WidgetPosX, WidgetPosY, WidgetAnchorRightOffset, WidgetAnchorBottomOffset
+GetGuiOuterSize(guiObj, &gw, &gh) {
+    gw := 0, gh := 0
     if !IsObject(guiObj)
-        return
-    guiObj.Show("Hide")
+        return false
     WinGetPos(, , &gw, &gh, guiObj.Hwnd)
+    if (gw <= 0 || gh <= 0) {
+        guiObj.Show("Hide")
+        WinGetPos(, , &gw, &gh, guiObj.Hwnd)
+    }
+    return (gw > 0 && gh > 0)
+}
+
+GetRestingMiniPos(&mx, &my, &mw, &mh) {
+    global MiniPanel, WidgetCustomPos, MiniPosX, MiniPosY, WidgetAnchorRightOffset, WidgetAnchorBottomOffset
+    GetGuiOuterSize(MiniPanel, &mw, &mh)
     MonitorGetWorkArea(GetOperatorMonitor(), &left, &top, &right, &bottom)
     if WidgetCustomPos {
-        tx := Max(left + 6, Min(right - gw - 6, WidgetPosX))
-        ty := Max(top + 6, Min(bottom - gh - 6, WidgetPosY))
+        mx := Max(left + 6, Min(right - mw - 6, MiniPosX))
+        my := Max(top + 6, Min(bottom - mh - 6, MiniPosY))
     } else {
-        tx := Max(left + 8, right - gw - WidgetAnchorRightOffset)
-        ty := Max(top + 8, bottom - gh - WidgetAnchorBottomOffset)
+        mx := Max(left + 8, right - mw - WidgetAnchorRightOffset)
+        my := Max(top + 8, bottom - mh - WidgetAnchorBottomOffset)
     }
+}
+
+ComputeFloatingGuiTargetPos(guiObj, &tx, &ty) {
+    global MiniPanel
+    GetRestingMiniPos(&mx, &my, &mw, &mh)
+    if (guiObj = MiniPanel) {
+        tx := mx
+        ty := my
+        return
+    }
+
+    GetGuiOuterSize(guiObj, &gw, &gh)
+    MonitorGetWorkArea(GetOperatorMonitor(), &left, &top, &right, &bottom)
+
+    alignRight := ((mx + mw / 2) >= ((left + right) / 2))
+    alignBottom := ((my + mh / 2) >= ((top + bottom) / 2))
+
+    rawX := alignRight ? (mx + mw - gw) : mx
+    rawY := alignBottom ? (my + mh - gh) : my
+
+    tx := Max(left + 6, Min(right - gw - 6, rawX))
+    ty := Max(top + 6, Min(bottom - gh - 6, rawY))
+}
+
+ShowFloatingGuiAtAnchor(guiObj) {
+    global LastShownGuiPos
+    if !IsObject(guiObj)
+        return
+    ComputeFloatingGuiTargetPos(guiObj, &tx, &ty)
     WinMove(tx, ty, , , guiObj.Hwnd)
+    guiObj.Show("x" tx " y" ty " NoActivate")
+    WinGetPos(&ax, &ay, , , guiObj.Hwnd)
+    LastShownGuiPos[guiObj.Hwnd] := {x: ax, y: ay}
 }
 
 CaptureCurrentWidgetPos() {
-    global Panel, MiniPanel, ActiveBadge, WidgetCustomPos, WidgetPosX, WidgetPosY
-    for g in [Panel, ActiveBadge, MiniPanel] {
-        if (IsObject(g) && WinExist(g.Hwnd) && (WinGetStyle(g.Hwnd) & 0x10000000)) {
-            MonitorGetWorkArea(GetOperatorMonitor(), &left, &top, &right, &bottom)
-            WinGetPos(&gx, &gy, &gw, &gh, g.Hwnd)
-            defaultX := Max(left + 8, right - gw - 14)
-            defaultY := Max(top + 8, bottom - gh - 14)
-            if (Abs(gx - defaultX) > 4 || Abs(gy - defaultY) > 4) {
-                WidgetCustomPos := true
-                WidgetPosX := gx
-                WidgetPosY := gy
-            }
+    global Panel, MiniPanel, ActiveBadge, WidgetCustomPos, MiniPosX, MiniPosY, LastShownGuiPos
+    for g in [MiniPanel, ActiveBadge, Panel] {
+        if !(IsObject(g) && WinExist(g.Hwnd) && (WinGetStyle(g.Hwnd) & 0x10000000))
+            continue
+
+        WinGetPos(&gx, &gy, , , g.Hwnd)
+        if !LastShownGuiPos.Has(g.Hwnd)
             return
+
+        prev := LastShownGuiPos[g.Hwnd]
+        dx := gx - prev.x
+        dy := gy - prev.y
+        if (Abs(dx) <= 2 && Abs(dy) <= 2)
+            return
+
+        if (g = MiniPanel) {
+            MiniPosX := gx
+            MiniPosY := gy
+        } else {
+            GetRestingMiniPos(&mx, &my, &mw, &mh)
+            MonitorGetWorkArea(GetOperatorMonitor(), &left, &top, &right, &bottom)
+            MiniPosX := Max(left + 6, Min(right - mw - 6, mx + dx))
+            MiniPosY := Max(top + 6, Min(bottom - mh - 6, my + dy))
         }
+        WidgetCustomPos := true
+        LastShownGuiPos[g.Hwnd] := {x: gx, y: gy}
+        return
     }
 }
 
@@ -583,26 +638,20 @@ SyncWidgetState() {
     if MenuExpanded {
         MiniPanel.Hide()
         ActiveBadge.Hide()
-        if !(WinGetStyle(Panel.Hwnd) & 0x10000000) {
-            PositionFloatingGui(Panel)
-            Panel.Show("NoActivate")
-        }
+        if !(WinGetStyle(Panel.Hwnd) & 0x10000000)
+            ShowFloatingGuiAtAnchor(Panel)
         return
     }
 
     Panel.Hide()
     if isActiveException {
         MiniPanel.Hide()
-        if !(WinGetStyle(ActiveBadge.Hwnd) & 0x10000000) {
-            PositionFloatingGui(ActiveBadge)
-            ActiveBadge.Show("NoActivate")
-        }
+        if !(WinGetStyle(ActiveBadge.Hwnd) & 0x10000000)
+            ShowFloatingGuiAtAnchor(ActiveBadge)
     } else {
         ActiveBadge.Hide()
-        if !(WinGetStyle(MiniPanel.Hwnd) & 0x10000000) {
-            PositionFloatingGui(MiniPanel)
-            MiniPanel.Show("NoActivate")
-        }
+        if !(WinGetStyle(MiniPanel.Hwnd) & 0x10000000)
+            ShowFloatingGuiAtAnchor(MiniPanel)
     }
 }
 
@@ -1411,8 +1460,7 @@ CreatePanel() {
     ActiveReturnBtn.OnEvent("Click", ReturnToVideos)
     ActiveBadge.Show("w216 h36 Hide")
 
-    PositionFloatingGui(MiniPanel)
-    MiniPanel.Show("NoActivate")
+    ShowFloatingGuiAtAnchor(MiniPanel)
 }
 
 RegisterHotkeys() {
