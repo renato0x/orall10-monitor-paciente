@@ -3,7 +3,7 @@ setlocal EnableExtensions
 chcp 65001 >nul
 
 echo ==================================================
-echo  Monitor do Paciente - Instalador
+echo  Monitor do Paciente v4.0 - Instalador
 echo ==================================================
 echo.
 
@@ -75,33 +75,23 @@ if errorlevel 1 (
 )
 echo [OK] Script copiado para C:\MonitorPaciente\App\MonitorPaciente.ahk
 
-set "PLAYER_OK="
-if exist "%ProgramFiles%\VideoLAN\VLC\vlc.exe" set "PLAYER_OK=%ProgramFiles%\VideoLAN\VLC\vlc.exe"
-if not defined PLAYER_OK if exist "%ProgramFiles(x86)%\VideoLAN\VLC\vlc.exe" set "PLAYER_OK=%ProgramFiles(x86)%\VideoLAN\VLC\vlc.exe"
+echo [OK] Player de video nativo embutido do Windows sera usado automaticamente ^(sem VLC nem dialogos de falha^).
 
-if defined PLAYER_OK (
-    echo [OK] VLC encontrado: "%PLAYER_OK%"
-    goto :PlayerDone
-)
-
-echo [AVISO] VLC nao encontrado nas pastas padrao. Verificando MPV reserva...
-if exist "C:\MonitorPaciente\App\mpv.exe" set "PLAYER_OK=C:\MonitorPaciente\App\mpv.exe"
-if not defined PLAYER_OK if exist "%ProgramFiles%\mpv\mpv.exe" set "PLAYER_OK=%ProgramFiles%\mpv\mpv.exe"
-if not defined PLAYER_OK if exist "%LocalAppData%\Microsoft\WinGet\Links\mpv.exe" set "PLAYER_OK=%LocalAppData%\Microsoft\WinGet\Links\mpv.exe"
-if not defined PLAYER_OK if exist "%UserProfile%\scoop\apps\mpv\current\mpv.exe" set "PLAYER_OK=%UserProfile%\scoop\apps\mpv\current\mpv.exe"
-if not defined PLAYER_OK (
+set "MPV_OK="
+if exist "C:\MonitorPaciente\App\mpv.exe" set "MPV_OK=C:\MonitorPaciente\App\mpv.exe"
+if not defined MPV_OK if exist "%ProgramFiles%\mpv\mpv.exe" set "MPV_OK=%ProgramFiles%\mpv\mpv.exe"
+if not defined MPV_OK if exist "%LocalAppData%\Microsoft\WinGet\Links\mpv.exe" set "MPV_OK=%LocalAppData%\Microsoft\WinGet\Links\mpv.exe"
+if not defined MPV_OK if exist "%UserProfile%\scoop\apps\mpv\current\mpv.exe" set "MPV_OK=%UserProfile%\scoop\apps\mpv\current\mpv.exe"
+if not defined MPV_OK (
     for /f "delims=" %%I in ('where mpv.exe 2^>nul') do (
-        if not defined PLAYER_OK set "PLAYER_OK=%%I"
+        if not defined MPV_OK set "MPV_OK=%%I"
     )
 )
-if defined PLAYER_OK (
-    echo [AVISO] MPV reserva encontrado: "%PLAYER_OK%"
-    goto :PlayerDone
+if defined MPV_OK (
+    echo [OK] MPV opcional encontrado: "%MPV_OK%" ^(suporte extra para .mkv/.webm^).
+) else (
+    echo [INFO] MPV opcional nao encontrado ^(nao obrigatorio; recomendado apenas se usar videos .mkv/.webm^).
 )
-echo [ATENCAO] Nem o VLC nem o MPV foram encontrados neste computador.
-echo           Instale o VLC ^(https://www.videolan.org/vlc/^) antes de iniciar os videos.
-
-:PlayerDone
 
 start "" "%AHK_V2%" "C:\MonitorPaciente\App\MonitorPaciente.ahk"
 if errorlevel 1 (
@@ -111,17 +101,18 @@ if errorlevel 1 (
 )
 
 echo.
-echo Monitor do Paciente instalado e iniciado com sucesso!
-echo - Coloque os videos MP4 em: C:\MonitorPaciente\Videos
+echo Monitor do Paciente v4.0 instalado e iniciado com sucesso!
+echo - Coloque os videos ^(.mp4, .m4v, .mov, .wmv, .avi^) em: C:\MonitorPaciente\Videos
+echo - O player nativo embutido inicia automaticamente sem precisar de VLC.
 echo - O painel abre sozinho quando o Windows iniciar ^(via C:\MonitorPaciente\App\MonitorPaciente.ahk^).
 echo.
 echo Atalhos principais ^(seguros para teclado ABNT2^):
-echo   Ctrl+Shift+Alt+E  - Modo Espelhar ^(projeta janela no paciente mantendo no atendente^)
-echo   Ctrl+Shift+Alt+A  - Modo Assinar / Toque ^(envia janela ao paciente + Mini-Monitor PiP^)
+echo   Ctrl+Shift+Alt+E  - Modo Espelhar ^(janela adaptada ao 16:9 + cursor visivel no paciente^)
+echo   Ctrl+Shift+Alt+A  - Modo Assinar / Toque ^(envia janela ao paciente + previa no painel^)
 echo   Ctrl+Shift+Alt+V  - Iniciar / retomar videos
-echo   Ctrl+Shift+Alt+B  - Voltar aos videos / trazer janela de volta
-echo   Ctrl+Shift+Alt+P  - Mostrar / esconder painel
-echo   Ctrl+Shift+Alt+M  - Prender / liberar mouse na tela do atendente
+echo   Ctrl+Shift+Alt+B  - Encerrar modo ativo e voltar aos videos
+echo   Ctrl+Shift+Alt+P  - Abrir / recolher o painel do operador
+echo   Ctrl+Shift+Alt+M  - Prender / liberar mouse ^(ou guiar paciente no modo Assinar^)
 echo   Ctrl+Shift+Alt+X  - Fechar o Monitor do Paciente
 echo.
 pause

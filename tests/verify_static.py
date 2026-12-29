@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static & cross-file consistency checks for Monitor do Paciente v3.1."""
+"""Static, WCAG 2.1 contrast & cross-file consistency checks for Monitor do Paciente v4.0."""
 
 from __future__ import annotations
 
@@ -70,6 +70,25 @@ def extract_function_body(ahk: str, func_name: str) -> str:
     return ahk[start : i - 1] if depth == 0 else ahk[start:]
 
 
+def relative_luminance(hex_rgb: str) -> float:
+    rgb = hex_rgb.strip().lstrip("#")
+    if len(rgb) != 6:
+        raise ValueError(f"Invalid hex RGB: {hex_rgb!r}")
+    channels = []
+    for i in (0, 2, 4):
+        srgb = int(rgb[i : i + 2], 16) / 255.0
+        lin = srgb / 12.92 if srgb <= 0.04045 else ((srgb + 0.055) / 1.055) ** 2.4
+        channels.append(lin)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def wcag_contrast_ratio(fg_hex: str, bg_hex: str) -> float:
+    l1 = relative_luminance(fg_hex)
+    l2 = relative_luminance(bg_hex)
+    lighter, darker = max(l1, l2), min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
 def main() -> int:
     texts: dict[str, str] = {}
     for key, path in FILES.items():
@@ -87,10 +106,10 @@ def main() -> int:
     readme = texts["readme"]
 
     # ------------------------------------------------------------------
-    # BUG-01: No AltGr-colliding ^! hotkeys anywhere; dynamic ^+! only
+    # R4: No AltGr-colliding ^! hotkeys anywhere; dynamic ^+! only
     # ------------------------------------------------------------------
     legacy_ahk_hotkeys = re.findall(r"(?i)\^![a-z]", ahk)
-    check(not legacy_ahk_hotkeys, "BUG-01: No ^!<key> hotkeys in MonitorPaciente.ahk", f"found={legacy_ahk_hotkeys}")
+    check(not legacy_ahk_hotkeys, "R4: No ^!<key> hotkeys in MonitorPaciente.ahk", f"found={legacy_ahk_hotkeys}")
 
     legacy_ctrl_alt_mentions = []
     for name, content in texts.items():
@@ -99,14 +118,14 @@ def main() -> int:
             legacy_ctrl_alt_mentions.append((name, hits))
     check(
         not legacy_ctrl_alt_mentions,
-        "BUG-01: No Ctrl+Alt+<key> mentions in any deliverable",
+        "R4: No Ctrl+Alt+<key> mentions in any deliverable",
         f"found={legacy_ctrl_alt_mentions}",
     )
 
     static_hotkey_labels = re.findall(r"(?m)^\s*\^\+![a-zA-Z0-9]+\s*::", ahk)
     check(
         not static_hotkey_labels,
-        "SPEC 6.1: No static ^+!<key>:: labels in MonitorPaciente.ahk",
+        "R4: No static ^+!<key>:: labels in MonitorPaciente.ahk",
         f"found={static_hotkey_labels}",
     )
 
@@ -114,18 +133,18 @@ def main() -> int:
     for k in expected_keys:
         check(
             re.search(rf'(?i)Hotkey\s*\(\s*["\']\^\+!{k}["\']', ahk) is not None,
-            f'BUG-01: Dynamic Hotkey("^+!{k}", ...) registered in MonitorPaciente.ahk',
+            f'R4: Dynamic Hotkey("^+!{k}", ...) registered in MonitorPaciente.ahk',
         )
 
     for doc_name, doc_text in [("INSTALAR.bat", install), ("COMO-CONFIGURAR.md", config), ("README.md", readme)]:
         for k in expected_keys:
             check(
                 re.search(rf"(?i)Ctrl\s*\+\s*Shift\s*\+\s*Alt\s*\+\s*{k}\b", doc_text) is not None,
-                f"BUG-01 consistency: Ctrl+Shift+Alt+{k.upper()} documented in {doc_name}",
+                f"R4 consistency: Ctrl+Shift+Alt+{k.upper()} documented in {doc_name}",
             )
 
     # ------------------------------------------------------------------
-    # R1 & v3.1 Natural UX: Auto-Videos + Minimal Collapsible Pill + Red Badge
+    # R1: 16:9 Patient Mirroring, Cursor Overlay, Region Mirror, No-Activate Shield
     # ------------------------------------------------------------------
     for fn in [
         "dwmapi\\DwmRegisterThumbnail",
@@ -135,122 +154,209 @@ def main() -> int:
     ]:
         check(fn in ahk, f"R1: DWM API call present: {fn}")
 
-    check("0x0021" in ahk and re.search(r"return\s+4\b", ahk) is not None, "R1: WM_MOUSEACTIVATE (0x0021) -> return 4")
-    check("0x024B" in ahk and re.search(r"return\s+3\b", ahk) is not None, "R1: WM_POINTERACTIVATE (0x024B) -> return 3")
+    for helper in [
+        "ComputeAdaptedWindowRect",
+        "ComputeAspectCropRect",
+        "ComputeRegionSelectionRect",
+        "MapPointToRect",
+        "CursorOverlay",
+        "RegionSelectGui",
+        "StretchBlt",
+    ]:
+        check(helper in ahk, f"R1: 16:9 / cursor / region symbol present: {helper}")
+
     check("0x08000000" in ahk, "R1: WS_EX_NOACTIVATE (0x08000000) present")
+    mouse_act_body = extract_function_body(ahk, "HandleShieldNoActivate")
+    ptr_act_body = extract_function_body(ahk, "HandleShieldPointerActivate")
+    check("0x0021" in ahk and re.search(r"return\s+4\b", mouse_act_body) is not None, "R1: WM_MOUSEACTIVATE (0x0021) -> return 4")
+    check("0x024B" in ahk and re.search(r"return\s+3\b", ptr_act_body) is not None, "R1: WM_POINTERACTIVATE (0x024B) -> return 3")
 
-    mirror_section = extract_function_body(ahk, "StartMirrorMode") or ahk
-    has_ws_ex_transparent = re.search(r"(?i)(WS_EX_TRANSPARENT|\+E0x0*20\b)", mirror_section) is not None
-    check(not has_ws_ex_transparent, "R1: No WS_EX_TRANSPARENT (+E0x20) on MirrorHost")
-    check("MirrorHost" in ahk and "PipGui" in ahk, "R1: MirrorHost and PipGui present")
-    for mode in ['"pronto"', '"video"', '"espelhar"', '"assinar"']:
-        check(mode in ahk, f"R1: State machine mode {mode} present")
+    for fn_name in ["BeginMirror", "BeginRegionMirror"]:
+        body = extract_function_body(ahk, fn_name)
+        has_ws_ex_transparent = re.search(r"(?i)(WS_EX_TRANSPARENT|\+E0x0*20\b)", body) is not None
+        check(body != "" and not has_ws_ex_transparent, f"R1: No WS_EX_TRANSPARENT (+E0x20) on MirrorHost in {fn_name}()")
 
-    # v3.1 Natural Video State & Clean Red-Button Widget Checks
+    check("MirrorHost" in ahk, "R1: MirrorHost GUI present")
+    for mode in ['"pronto"', '"video"', '"espelhar"', '"assinar"', '"Espelhar Janela"', '"Espelhar Área"', '"Assinar (Toque)"']:
+        check(mode in ahk, f"R1: Mode / action {mode} present")
+
+    # ------------------------------------------------------------------
+    # R2: Native WMPlayer.OCX Player & Definitive Elimination of VLC Crash
+    # ------------------------------------------------------------------
+    check("WMPlayer.OCX" in ahk, "R2: Built-in WMPlayer.OCX native player present")
+    check(
+        re.search(r"enableErrorDialogs\s*:=\s*false", ahk) is not None,
+        "R2: Wmp.settings.enableErrorDialogs := false set",
+    )
+    check("IsValidPlayerWindow" in ahk, "R2: IsValidPlayerWindow() guard present")
+
+    close_crash_body = extract_function_body(ahk, "CloseCrashDialogs")
+    check(
+        "ahk_exe vlc.exe" in close_crash_body and "#32770" not in close_crash_body,
+        "R2: CloseCrashDialogs() scans all ahk_exe vlc.exe windows (not restricted to #32770)",
+    )
+
+    select_engine_body = extract_function_body(ahk, "SelectPlayerEngine")
+    auto_tail = select_engine_body.split('if (cfg = "nativo")', 1)[-1] if 'if (cfg = "nativo")' in select_engine_body else ""
+    check(
+        select_engine_body != "" and '"vlc"' not in auto_tail,
+        'R2: SelectPlayerEngine() never defaults to "vlc" in "auto" mode',
+    )
+
+    for forbidden in ["--extraintf=http", "--qt-minimal-view", "pl_forcepause", "18421", "--fullscreen"]:
+        check(forbidden not in ahk, f"R2: Legacy VLC bug trigger absent: {forbidden}")
+
+    check(
+        re.search(r'(?i)\bSend\s*\(?\s*["\']\{Space\}["\']', ahk) is None,
+        'R2: No blind Send "{Space}" in MonitorPaciente.ahk',
+    )
+
+    # ------------------------------------------------------------------
+    # R3: Redesigned Clinical Operator Panel + WCAG 2.1 Contrast (>= 4.5:1)
+    # ------------------------------------------------------------------
     init_body = extract_function_body(ahk, "InitApp")
     watchdog_body = extract_function_body(ahk, "WatchdogTick")
     create_panel_body = extract_function_body(ahk, "CreatePanel")
-    check("EnsureNaturalVideos()" in init_body, "UX-v3.1: EnsureNaturalVideos() starts videos automatically on startup")
-    check("EnsureNaturalVideos()" in watchdog_body, "UX-v3.1: EnsureNaturalVideos() starts videos automatically when monitor connects")
-    check("ActiveBadge" in ahk and "BackgroundD93025" in create_panel_body, "UX-v3.1: Vivid red ActiveBadge (#D93025) created")
-    check("ActiveReturnBtn.OnEvent(\"Click\", ReturnToVideos)" in create_panel_body, "UX-v3.1: Clicking red ActiveBadge returns to videos")
+    check("EnsureNaturalVideos()" in init_body, "R3/R4: EnsureNaturalVideos() starts videos automatically on startup")
+    check("EnsureNaturalVideos()" in watchdog_body, "R3/R4: EnsureNaturalVideos() starts videos automatically when monitor connects")
+    check("MiniPanel" in ahk and "MiniGripBg" in create_panel_body, "R3: Redesigned MiniPanel with drag grip created")
+    check("PreviewFrame" in create_panel_body and "ChipText" in create_panel_body, "R3: Expanded Panel has live PreviewFrame & ChipText")
     check(
         "AddCheckBox" not in create_panel_body and "AddDropDownList" not in create_panel_body,
-        "UX-v3.1: Floating menu has zero unnecessary checkboxes or dropdowns",
+        "R3: Floating panel has zero unnecessary checkboxes or dropdowns",
     )
+
+    palette = dict(re.findall(r'(?m)^\s*global\s+(C_[A-Z0-9_]+)\s*:=\s*"([0-9A-Fa-f]{6})"', ahk))
+    required_palette_keys = [
+        "C_SURFACE",
+        "C_LAYER",
+        "C_BORDER",
+        "C_TEXT",
+        "C_TEXT2",
+        "C_MUTED",
+        "C_PRIMARY",
+        "C_PRIMARY_HOVER",
+        "C_SECONDARY",
+        "C_SECONDARY_HOVER",
+        "C_DANGER",
+        "C_DANGER_HOVER",
+        "C_DANGER_DEEP",
+        "C_ON_DARK",
+        "C_PREVIEW_BG",
+        "C_PREVIEW_TEXT",
+        "C_DISABLED_BG",
+        "C_DISABLED_TEXT",
+    ]
+    missing_palette = [k for k in required_palette_keys if k not in palette]
+    check(not missing_palette, "R3: All Clinical Slate Light C_* palette constants parsed", f"missing={missing_palette}")
+
+    if not missing_palette:
+        contrast_pairs = [
+            ("C_TEXT", "C_SURFACE"),
+            ("C_TEXT2", "C_SURFACE"),
+            ("C_TEXT2", "C_LAYER"),
+            ("C_MUTED", "C_SURFACE"),
+            ("C_MUTED", "C_LAYER"),
+            ("C_ON_DARK", "C_PRIMARY"),
+            ("C_ON_DARK", "C_PRIMARY_HOVER"),
+            ("C_ON_DARK", "C_DANGER"),
+            ("C_ON_DARK", "C_DANGER_HOVER"),
+            ("C_ON_DARK", "C_DANGER_DEEP"),
+            ("C_TEXT", "C_SECONDARY"),
+            ("C_TEXT", "C_SECONDARY_HOVER"),
+            ("C_TEXT2", "C_SECONDARY"),
+            ("C_DISABLED_TEXT", "C_DISABLED_BG"),
+            ("C_PREVIEW_TEXT", "C_PREVIEW_BG"),
+        ]
+        for fg_k, bg_k in contrast_pairs:
+            ratio = wcag_contrast_ratio(palette[fg_k], palette[bg_k])
+            check(
+                ratio >= 4.5,
+                f"R3 WCAG 2.1 contrast >= 4.5:1 for {fg_k}/{bg_k} (#{palette[fg_k]} on #{palette[bg_k]})",
+                f"ratio={ratio:.2f}",
+            )
+
+    status_body = extract_function_body(ahk, "StatusInfoForMode")
+    status_chips = re.findall(
+        r'\{label:\s*"([^"]+)",\s*bg:\s*"([0-9A-Fa-f]{6})",\s*fg:\s*"([0-9A-Fa-f]{6})"',
+        status_body,
+    )
+    check(len(status_chips) >= 6, "R3: StatusInfoForMode defines all status chips", f"count={len(status_chips)}")
+    for label, bg_hex, fg_hex in status_chips:
+        ratio = wcag_contrast_ratio(fg_hex, bg_hex)
+        check(
+            ratio >= 4.5,
+            f"R3 WCAG 2.1 chip contrast >= 4.5:1 for '{label}' (#{fg_hex} on #{bg_hex})",
+            f"ratio={ratio:.2f}",
+        )
+
+    # ------------------------------------------------------------------
+    # R4: Preserved Core Fixes (DPI, Browser F11, DragPanel, Monitors, Seam, Zero TrayTip)
+    # ------------------------------------------------------------------
     check(
         re.search(r"(?i)\bTrayTip\b", ahk) is None,
-        "UX-v3.1: Zero intrusive TrayTip alerts/popups in MonitorPaciente.ahk",
+        "R4: Zero intrusive TrayTip alerts/popups in MonitorPaciente.ahk",
     )
-    check("EvaluateIdleReturn" in ahk, "UX-v3.1: Silent idle return helper EvaluateIdleReturn present")
+    check("EvaluateIdleReturn" in ahk, "R4: Silent idle return helper EvaluateIdleReturn present")
+    check("SetProcessDpiAwarenessContext" in ahk and "-4" in ahk, "R4: SetProcessDpiAwarenessContext(-4) present")
+    check("SetThreadDpiAwarenessContext" in ahk and "-4" in ahk, "R4: SetThreadDpiAwarenessContext(-4) present")
+    check("-DPIScale" in ahk, "R4: -DPIScale used on DWM host GUIs")
+    check("IsBrowserProcess" in ahk and "{F11}" in ahk, "R4: IsBrowserProcess gates {F11}")
 
-    # ------------------------------------------------------------------
-    # BUG-05: Per-Monitor DPI v2
-    # ------------------------------------------------------------------
-    check("SetProcessDpiAwarenessContext" in ahk and "-4" in ahk, "BUG-05: SetProcessDpiAwarenessContext(-4) present")
-    check("SetThreadDpiAwarenessContext" in ahk and "-4" in ahk, "BUG-05: SetThreadDpiAwarenessContext(-4) present")
-    check("-DPIScale" in ahk, "BUG-05: -DPIScale used on DWM host GUIs")
-
-    # ------------------------------------------------------------------
-    # BUG-03: VLC flags, no blind Send "f" / {Space}
-    # ------------------------------------------------------------------
-    for flag in ["--fullscreen", "--qt-minimal-view", "--no-osd"]:
-        check(flag in ahk, f"BUG-03: VLC launch flag present: {flag}")
-    check(
-        re.search(r'(?i)\bSend\s*\(?\s*["\']f["\']', ahk) is None,
-        'BUG-03: No blind Send "f" in MonitorPaciente.ahk',
-    )
-    check(
-        re.search(r'(?i)\bSend\s*\(?\s*["\']\{Space\}["\']', ahk) is None,
-        'BUG-03: No blind Send "{Space}" in MonitorPaciente.ahk',
-    )
-
-    # ------------------------------------------------------------------
-    # BUG-04: Safe {F11} gated by IsBrowserProcess
-    # ------------------------------------------------------------------
-    check("IsBrowserProcess" in ahk and "{F11}" in ahk, "BUG-04: IsBrowserProcess gates {F11}")
-
-    # ------------------------------------------------------------------
-    # BUG-07: VLC before MPV priority & HTTP sync
-    # ------------------------------------------------------------------
-    for fn_name in ["PlayerHwnd", "SendMediaCommand", "StartVideos"]:
-        body = extract_function_body(ahk, fn_name)
-        vlc_pos = body.lower().find("vlc")
-        mpv_pos = body.lower().find("mpv")
-        check(
-            body != "" and vlc_pos != -1 and (mpv_pos == -1 or vlc_pos < mpv_pos),
-            f"BUG-07: VLC prioritized before MPV in {fn_name}()",
-        )
-    check("18421" in ahk and "pl_forcepause" in ahk and "pl_play" in ahk, "BUG-07: VLC HTTP deterministic pause/play sync")
-
-    # ------------------------------------------------------------------
-    # BUG-08: DragPanel over non-clickable Static controls using = (not ==)
-    # ------------------------------------------------------------------
     drag_body = extract_function_body(ahk, "DragPanel")
-    check("GuiCtrlFromHwnd" in drag_body, "BUG-08: GuiCtrlFromHwnd used in DragPanel")
+    check("GuiCtrlFromHwnd" in drag_body, "R4: GuiCtrlFromHwnd used in DragPanel")
     check(
-        re.search(r"ctrl\.Gui\s*=\s*\w+", drag_body) is not None
+        re.search(r"(?i)ctrl\.Gui\s*=\s*\w+", drag_body) is not None
         and "ctrl.Gui ==" not in drag_body,
-        "BUG-08: ctrl.Gui = (object identity, not ==) in DragPanel",
+        "R4: ctrl.Gui = (object identity, not ==) in DragPanel",
     )
-    check("!IsClickableLabelCtrl(ctrl)" in drag_body, "UX-v3.1: Clickable pill/red-badge labels are not swallowed by DragPanel")
+    check("!IsUiButtonCtrl(ctrl)" in drag_body, "R3/R4: Clickable UI buttons are not swallowed by DragPanel")
 
-    # ------------------------------------------------------------------
-    # BUG-06: MainButton wired & updated + testability seam
-    # ------------------------------------------------------------------
     check(
-        re.search(r"MainButton\s*:=\s*Panel\.Add(Button|\(\s*['\"]Button['\"])", ahk) is not None,
-        "BUG-06: MainButton assigned to real GUI button",
+        re.search(r"MainButton\s*:=\s*AddUiButton\(", ahk) is not None,
+        "R3/R4: MainButton wired via AddUiButton()",
     )
-    update_btn_body = extract_function_body(ahk, "UpdateMainButton")
-    check("MainButton.Text" in update_btn_body, "BUG-06: UpdateMainButton() updates MainButton.Text")
-    check("A_LineFile = A_ScriptFullPath" in ahk, "SPEC 6.1: A_LineFile = A_ScriptFullPath testability seam present")
+    update_ui_body = extract_function_body(ahk, "UpdateUi")
+    check("StyleUiButton(MainButton," in update_ui_body, "R3/R4: UpdateUi() updates MainButton text and style")
+    check("A_LineFile = A_ScriptFullPath" in ahk, "R4: A_LineFile = A_ScriptFullPath testability seam present")
+
+    check("ResolvePatientMonitor" in ahk, "R4: ResolvePatientMonitor helper present")
+    check("TrayMonitorSubmenu" in ahk and "monitores" in ahk, "R4: 3+ monitor Tray submenu and [monitores] ini persistence present")
 
     # ------------------------------------------------------------------
-    # BUG-02: Monitor selector in TrayMenu & persistence
-    # ------------------------------------------------------------------
-    check("ResolvePatientMonitor" in ahk, "BUG-02: ResolvePatientMonitor helper present")
-    check("TrayMonitorSubmenu" in ahk and "monitores" in ahk, "BUG-02: 3+ monitor Tray submenu and [monitores] ini persistence present")
-
-    # ------------------------------------------------------------------
-    # BUG-09 & R4: INSTALAR.bat, CORRIGIR-TOUCH.bat, docs
+    # R4 & v4.0 Installer, Touch Script & Docs Checks
     # ------------------------------------------------------------------
     check(
         "AutoHotkey64.exe" in install and re.search(r"(?i)v2", install) is not None,
-        "BUG-09: INSTALAR.bat validates AutoHotkey v2 specifically",
+        "R4: INSTALAR.bat validates AutoHotkey v2 specifically",
     )
     check(
         re.search(r"(?i)exit\s+/b\s+1", install) is not None,
-        "BUG-09: INSTALAR.bat exits with code 1 when AutoHotkey v2 is missing",
+        "R4: INSTALAR.bat exits with code 1 when AutoHotkey v2 is missing",
+    )
+    check(
+        "nativo embutido" in install.lower() and "sem vlc" in install.lower() and "sem precisar de vlc" in install.lower(),
+        "R2/Docs: INSTALAR.bat documents built-in native player without requiring VLC",
     )
     check(
         "Microsoft.TabletPCSettings" in touch,
         "R4: CORRIGIR-TOUCH.bat invokes Microsoft.TabletPCSettings",
     )
+
     for doc_name, doc_text in [("COMO-CONFIGURAR.md", config), ("README.md", readme)]:
-        check("Espelhar" in doc_text, f"R4: {doc_name} documents Modo Espelhar")
-        check("Assinar" in doc_text, f"R4: {doc_name} documents Modo Assinar")
-        check("vermelho" in doc_text.lower(), f"UX-v3.1: {doc_name} documents red active return button")
+        low = doc_text.lower()
+        check("espelhar" in low, f"R4/Docs: {doc_name} documents Modo Espelhar")
+        check("assinar" in low, f"R4/Docs: {doc_name} documents Modo Assinar")
+        check("cursor" in low and ("visível" in low or "visivel" in low), f"R1/Docs: {doc_name} documents visible cursor")
+        check("espelhar área" in low or "espelhar area" in low, f"R1/Docs: {doc_name} documents Espelhar Área")
+        check("prévia" in low or "previa" in low, f"R3/Docs: {doc_name} documents redesigned panel live preview")
+        check("vermelh" in low, f"R3/Docs: {doc_name} documents high-contrast red active bar")
+        check("nativo" in low and "vlc" in low, f"R2/Docs: {doc_name} documents native player replacing VLC requirement")
+
+    check(
+        "5 ciclos" in config.lower(),
+        "R2/Docs: COMO-CONFIGURAR.md includes 5-cycle pre-patient checklist",
+    )
 
     print(f"SUMMARY: pass={PASS_COUNT} fail={FAIL_COUNT}")
     return 0 if FAIL_COUNT == 0 else 1

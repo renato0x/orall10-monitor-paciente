@@ -1,34 +1,56 @@
-# Monitor do Paciente — Configuração e Uso na Clínica
+# Monitor do Paciente v4.0 — Configuração e Uso na Clínica
 
-Objetivo: manter o monitor portátil do paciente passando vídeos **automaticamente como estado natural**, e permitir que o operador exiba qualquer tela como uma **exceção rápida** — sem ficar às cegas, sem pop-ups/alertas atrapalhando o atendimento e com retorno em **1 clique num botão vermelho**.
+Objetivo: manter o monitor portátil `16:9` do paciente reproduzindo vídeos **automaticamente como estado natural** (sem falhas nem janelas de crash), permitindo que o operador espelhe telas/áreas com cursor visível ou envie contratos para assinatura por toque — tudo por um painel clínico claro, com prévia ao vivo da tela do paciente e retorno em 1 clique.
 
 ---
 
 ## 1. Fluxo Natural de Uso (Dia a Dia)
 
-1. **Estado Natural = Vídeos Automáticos**
-   - Assim que o Windows inicia (ou assim que o cabo do monitor portátil é conectado), os vídeos da pasta `C:\MonitorPaciente\Videos` entram automaticamente em tela cheia no monitor do paciente, sem tirar o foco do que o atendente estiver fazendo.
-   - No canto inferior direito da tela do atendente fica apenas uma pílula discreta e arrastável: **`[ ⋮⋮ Paciente ▾ ]`**.
+1. **Estado Natural = Vídeos Automáticos (Player Nativo Embutido — Zero Crash)**
+   - Assim que o Windows inicia (ou quando o cabo do monitor portátil é conectado), os vídeos da pasta `C:\MonitorPaciente\Videos` entram automaticamente em tela cheia no monitor do paciente, sem tirar o foco do operador e com toque bloqueado.
+   - O programa usa o **player nativo embutido do Windows** (`WMPlayer.OCX`) dentro do próprio processo: **não precisa instalar o VLC** e não abre janelas de `VLC crash reporting` ao alternar modos.
+   - Para arquivos `.mkv` ou `.webm`, o **`mpv`** pode ser usado opcionalmente como player recomendado.
+   - No canto inferior direito da tela do atendente fica apenas a barra recolhida (**`MiniPanel`**) arrastável pela alça lateral, exibindo o status (`Paciente · Vídeos` / `Paciente · Pronto`) e o botão **`Painel`**.
 
-2. **Abrir o Menu Flutuante (`Paciente ▾` ou `Ctrl+Shift+Alt+P`)**
-   - Clique na janela que deseja mostrar (o topo do menu exibe o nome dela) e escolha uma das duas opções:
-     - **`ESPELHAR TELA` (`Ctrl+Shift+Alt+E`)**: para mostrar orçamentos, exames, fotos, PDFs ou Denvia. **A janela não sai da tela do operador** — ela é espelhada em tempo real (via Windows DWM) no monitor do paciente com **toque e foco bloqueados** (não precisa duplicar aba).
-     - **`ASSINAR (TOQUE)` (`Ctrl+Shift+Alt+A`)**: apenas para momentos em que o paciente precisa tocar/assinar na tela (ex.: contrato no Denvia). A janela vai para o monitor portátil e abre automaticamente uma janelinha **Visão da Tela do Paciente (PiP)** na tela do operador, com botões para **Guiar Mouse** e **Voltar ao Normal**.
+2. **Painel do Operador (`Tela do Paciente` — `Ctrl+Shift+Alt+P`)**
+   - Ao clicar em **`Painel`** (ou na barra recolhida), abre o painel expandido com:
+     - **Chip de status colorido** (`Pronto`, `Vídeos`, `Espelhando`, `Assinatura`, `Sem vídeos`, `Sem 2ª tela`);
+     - **Prévia ao vivo (DWM)** mostrando exatamente o que está na tela do paciente;
+     - **Indicador da janela selecionada** (basta clicar na janela desejada antes de acionar);
+     - **Ações principais e secundárias** adaptadas ao modo atual;
+     - **Rodapé** com controle da trava do mouse (`Mouse preso na minha tela` / `Mouse livre nas duas telas`) e **`Próximo vídeo`**.
 
-3. **Botão Vermelho de Exceção Ativa**
-   - Enquanto uma tela estiver sendo exibida ao paciente, o menu recolhe sozinho e fica aceso um **botão vermelho vivo** no canto da tela do operador:
-     - **`[ ■ TELA NO PACIENTE • VOLTAR ]`** (no modo Espelhar)
-     - **`[ ■ ASSINANDO • VOLTAR ]`** (no modo Assinar)
-   - **Como voltar ao estado natural (vídeos):**
-     - Clicando **1 vez no botão vermelho** (ou `Ctrl+Shift+Alt+B`);
-     - Simplesmente **fechando a janela** que estava sendo mostrada/assinada (os vídeos voltam sozinhos imediatamente);
-     - Ou automaticamente de forma **100% silenciosa** (sem nenhum aviso ou pop-up) caso o computador inteiro fique **15 minutos totalmente sem uso** (ex.: saída para almoço ou fim de turno; configurável em `C:\MonitorPaciente\App\estado.ini` em `[geral] retorno_ocioso_minutos=15`).
+3. **Modo Espelhar (`Ctrl+Shift+Alt+E`) — `16:9` + Cursor Visível + Área**
+   - Ideal para mostrar orçamentos, exames, fotos, PDFs ou Denvia sem sair da sua tela principal (o monitor do operador continua livre para outras janelas).
+   - **Proporção `16:9` sem grandes faixas pretas**: a janela é adaptada à proporção `16:9` do monitor do paciente (com opções de enquadramento **`adaptar`**, **`preencher`** e **`original`**, restaurando a posição original ao encerrar), ou você pode usar **`Espelhar Área`** para projetar apenas um recorte selecionado na tela.
+   - **Cursor visível ao vivo**: o ponteiro do mouse aparece claramente destacado no monitor do paciente, acompanhando sua movimentação real para apontar detalhes durante a explicação, com toque e foco bloqueados no paciente.
 
-4. **Opções Técnicas / Manutenção (Ícone perto do relógio)**
-   - Para manter o menu do operador limpo, funções técnicas ficam no **clique direito do ícone na bandeja do Windows**:
+4. **Modo Assinar / Toque (`Ctrl+Shift+Alt+A`)**
+   - Usado quando o paciente precisa tocar ou assinar na tela (ex.: contrato no Denvia).
+   - Move a janela alvo para o monitor touchscreen do paciente e mantém o **painel do operador aberto** com:
+     - **Prévia ao vivo (DWM)** da tela do paciente;
+     - Botão **`Guiar o paciente com o mouse`** (libera o mouse para ajudar o paciente e prende de volta em 1 clique);
+     - Botão **`Encerrar e voltar aos vídeos`**.
+
+5. **Barra Vermelha Ativa & Retorno Silencioso**
+   - Quando o painel estiver recolhido durante um modo ativo, a barra no canto muda para **vermelho de alto contraste**:
+     - **`Espelhando · Encerrar`** (no modo Espelhar)
+     - **`Assinatura · Encerrar`** (no modo Assinar)
+   - **Como voltar aos vídeos:**
+     - Clicando **1 vez na barra vermelha** (ou em **`Encerrar e voltar aos vídeos`**, ou `Ctrl+Shift+Alt+B`);
+     - **Fechando a janela** que estava sendo mostrada ou assinada (os vídeos retomam imediatamente);
+     - Ou automaticamente de forma **100% silenciosa** (sem pop-ups ou TrayTips intrusivos) após **15 minutos** sem atividade no computador (configurável em `C:\MonitorPaciente\App\estado.ini`).
+
+6. **Opções Técnicas / Manutenção (Bandeja e `estado.ini`)**
+   - Clique direito no ícone do Monitor do Paciente perto do relógio para:
      - Prender/liberar o mouse na tela do atendente (`Ctrl+Shift+Alt+M`);
-     - Escolher qual monitor é o do paciente quando o PC tiver **3 ou mais telas** (a escolha fica salva em `estado.ini`);
-     - Fechar o ajudante (`Ctrl+Shift+Alt+X`).
+     - Alternar o enquadramento do espelhamento;
+     - Escolher qual monitor é o do paciente em PCs com **3 ou mais telas**;
+     - Abrir `C:\MonitorPaciente\Videos` ou fechar o programa (`Ctrl+Shift+Alt+X`).
+   - Em `C:\MonitorPaciente\App\estado.ini`:
+     - `[geral] retorno_ocioso_minutos=15` e `travar_mouse=1`
+     - `[espelho] enquadramento=adaptar` (`adaptar`, `preencher` ou `original`)
+     - `[videos] player=auto` (`auto` usa o player nativo embutido e aciona `mpv` automaticamente se houver `.mkv`/`.webm` e o `mpv` estiver instalado)
 
 ---
 
@@ -48,38 +70,41 @@ Objetivo: manter o monitor portátil do paciente passando vídeos **automaticame
 
 ## 3. Instalação
 
-1. Instale o **VLC** (<https://www.videolan.org/vlc/>) e o **AutoHotkey v2** (`winget install AutoHotkey.AutoHotkey` ou <https://www.autohotkey.com/>).
-2. Execute **`INSTALAR.bat`**.
-3. Coloque os vídeos MP4 em `C:\MonitorPaciente\Videos`. Assim que houver vídeos na pasta e o 2º monitor estiver conectado, a reprodução começa sozinha.
+1. Instale o **AutoHotkey v2** (`winget install AutoHotkey.AutoHotkey` ou <https://www.autohotkey.com/>).
+2. *(Opcional)* Se quiser usar vídeos em `.mkv` ou `.webm`, instale o **`mpv`** (`mpv.exe`). Para `.mp4`, `.m4v`, `.mov`, `.wmv` e `.avi`, o player nativo embutido do Windows já funciona sem instalar nada adicional (**não é necessário instalar o VLC**).
+3. Execute **`INSTALAR.bat`**.
+4. Coloque os vídeos em `C:\MonitorPaciente\Videos`. Assim que houver vídeos na pasta e o 2º monitor estiver conectado, a reprodução começa sozinha.
 
 ---
 
 ## 4. Fluxo Recomendado no Denvia
 
-- **Mostrar orçamento, imagem ou plano (sem assinatura):** deixe o Denvia normalmente na sua tela principal, abra **`Paciente ▾`** e clique em **`ESPELHAR TELA`**. Ao terminar, clique no **botão vermelho** para voltar aos vídeos.
-- **Coletar assinatura do paciente pelo toque:** duplique a aba do contrato no Denvia e destaque-a em uma **janela separada** (para o paciente não acessar outras abas), abra **`Paciente ▾`** e clique em **`ASSINAR (TOQUE)`**. Acompanhe pela janelinha **PiP** na sua tela; quando o paciente assinar, feche a janela separada (ou clique no **botão vermelho**) e os vídeos retomam do mesmo ponto.
+- **Mostrar orçamento, imagem ou plano (sem assinatura):** deixe o Denvia no seu monitor principal, clique na janela desejada e acione **`Mostrar ao paciente (espelhar)`** (ou `Ctrl+Shift+Alt+E`, ou **`Espelhar Área`** para um recorte específico). Aponte os itens com o cursor visível na tela do paciente; ao terminar, clique em **`Encerrar e voltar aos vídeos`** (ou na barra vermelha **`Espelhando · Encerrar`**).
+- **Coletar assinatura do paciente pelo toque:** duplique a aba do contrato no Denvia e destaque-a em uma **janela separada** (para o paciente não acessar outras abas), acione **`Coletar assinatura (toque do paciente)`** (ou `Ctrl+Shift+Alt+A`). Acompanhe pela **prévia ao vivo no painel** (usando **`Guiar o paciente com o mouse`** se precisar ajudar); ao concluir a assinatura, feche a janela separada ou clique em **`Encerrar e voltar aos vídeos`** (ou na barra vermelha **`Assinatura · Encerrar`**).
 
 ---
 
 ## 5. Atalhos de Teclado (Seguros para ABNT2)
 
+Todos os atalhos usam `Ctrl+Shift+Alt+<tecla>` para evitar qualquer conflito com `AltGr` em teclados ABNT2:
+
 | Atalho | Ação |
 | :--- | :--- |
-| **`Ctrl+Shift+Alt+E`** | **Espelhar Tela** (mantém janela no operador e projeta no paciente) |
-| **`Ctrl+Shift+Alt+A`** | **Assinar / Toque** (leva janela ao paciente + abre visão PiP) |
-| **`Ctrl+Shift+Alt+B`** | **Voltar ao Normal** (encerra exceção e retoma vídeos) |
-| **`Ctrl+Shift+Alt+V`** | Forçar / recuperar vídeos |
-| **`Ctrl+Shift+Alt+P`** | Abrir ou fechar o menu flutuante |
-| **`Ctrl+Shift+Alt+M`** | Prender ou liberar o mouse na tela do atendente |
+| **`Ctrl+Shift+Alt+E`** | **Espelhar** (projeta janela adaptada ao `16:9` no paciente com cursor visível, mantendo operador livre) |
+| **`Ctrl+Shift+Alt+A`** | **Assinar / Toque** (leva janela ao paciente + mantém painel aberto com prévia ao vivo) |
+| **`Ctrl+Shift+Alt+V`** | Iniciar / retomar vídeos |
+| **`Ctrl+Shift+Alt+B`** | **Encerrar e voltar aos vídeos** |
+| **`Ctrl+Shift+Alt+P`** | Abrir ou recolher o painel (`Tela do Paciente`) |
+| **`Ctrl+Shift+Alt+M`** | Prender/liberar mouse na tela do atendente (ou guiar paciente no modo Assinar) |
 | **`Ctrl+Shift+Alt+X`** | Fechar o Monitor do Paciente |
 
 ---
 
 ## 6. Checklist Rápido Pré-Paciente
 
-- [ ] Com o 2º monitor conectado e vídeos em `C:\MonitorPaciente\Videos`, os vídeos iniciam sozinhos sem precisar clicar em nada.
-- [ ] No canto da tela do operador aparece apenas a pílula discreta **`Paciente ▾`**; ao clicar nela, aparecem apenas **`ESPELHAR TELA`** e **`ASSINAR (TOQUE)`**.
-- [ ] Ao clicar em **`ESPELHAR TELA`**, a janela continua no operador, aparece no paciente com toque bloqueado e a pílula vira o **botão vermelho** **`■ TELA NO PACIENTE • VOLTAR`**.
-- [ ] Ao clicar em **`ASSINAR (TOQUE)`**, a janela vai ao paciente, a visão **PiP** abre no operador e o **botão vermelho** mostra **`■ ASSINANDO • VOLTAR`**.
-- [ ] Clicar no **botão vermelho** (ou fechar a janela mostrada) devolve imediatamente os vídeos na tela do paciente e restaura a pílula **`Paciente ▾`**.
-- [ ] Desconectar o cabo do monitor portátil não joga o VLC nem a janela em tela cheia na tela do operador.
+- [ ] **Reprodução automática sem VLC**: com o 2º monitor conectado (`Win+P > Estender`) e vídeos em `C:\MonitorPaciente\Videos`, a reprodução inicia sozinha pelo player nativo embutido sem exigir VLC nem abrir janelas extras.
+- [ ] **Painel do operador**: no canto inferior direito aparece a barra recolhida (`MiniPanel`) arrastável pela alça lateral; ao expandir (`Tela do Paciente`), exibe prévia ao vivo (DWM), chip de status legível, janela selecionada, ações principais/secundárias e rodapé.
+- [ ] **Espelhamento `16:9` + cursor visível**: ao ativar o modo Espelhar, o conteúdo aproveita a proporção `16:9` da tela do paciente sem grandes faixas pretas laterais (testando `adaptar` / `preencher` / `original` e `Espelhar Área`), o monitor principal permanece livre e o **cursor do mouse aparece visível e alinhado** no monitor do paciente.
+- [ ] **Modo Assinar (toque)**: a janela vai para o monitor portátil, o painel permanece aberto com prévia ao vivo + **`Guiar o paciente com o mouse`** + **`Encerrar e voltar aos vídeos`**, e o toque na tela do paciente funciona sem mover o mouse do monitor principal.
+- [ ] **5 ciclos consecutivos sem falhas**: alternar entrada e saída entre **Espelhar** e **Assinar** por **5 ciclos seguidos**; em todos os retornos, os vídeos retomam normalmente e **nenhum diálogo de erro ou crash** aparece no monitor do paciente.
+- [ ] **Segurança em monitor único / desconexão de cabo**: desconectar o cabo do monitor portátil interrompe imediatamente a exibição no paciente sem jogar o player de vídeo nem a janela de assinatura em tela cheia sobre o monitor principal do operador.
