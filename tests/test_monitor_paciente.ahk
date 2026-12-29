@@ -392,8 +392,9 @@ TestR2PlayerAndCrashExclusion() {
 ; 7. R3 Operator Panel Redesign, Clamping & MiniPanel Drag Preservation
 ; ---------------------------------------------------------------------------
 TestIdleReturnAndRedesignedPanel() {
-    global CurrentMode, MenuExpanded, MirrorSourceType, MirrorFraming, GuidingMouse
+    global CurrentMode, MenuExpanded, MirrorSourceType, MirrorFraming, GuidingMouse, MouseLocked
     global Panel, MiniPanel, ChipText, MainButton, AreaButton, SecondaryButton, MiniLabel, MiniOpen, UiButtons
+    global MouseToggleTrack, MouseToggleKnob
     global WidgetCustomPos, LastShownGuiPos, StateFile, LastChipKey, LastPreviewKey, PreviewSrcHwnd, HoveredBtnHwnd
 
     AssertTrue(!EvaluateIdleReturn("pronto", 9999999, 15), "IdleReturn false in pronto")
@@ -519,6 +520,20 @@ TestIdleReturnAndRedesignedPanel() {
         WinGetPos(&dmx4, &dmy4, , , MiniPanel.Hwnd)
         AssertEq(dmx4, tlX, "Top-left MiniPanel X preserved across espelhar->assinar->video transitions")
         AssertEq(dmy4, tlY, "Top-left MiniPanel Y preserved across espelhar->assinar->video transitions")
+
+        ; Regression test: Mouse nas 2 telas toggle knob moves right when free and left when locked
+        MouseLocked := true
+        GuidingMouse := false
+        UpdateMouseToggleUi()
+        MouseToggleKnob.GetPos(&kxLocked)
+        ToggleMouseLock()
+        AssertTrue(!MouseLocked, "ToggleMouseLock unlocks mouse")
+        MouseToggleKnob.GetPos(&kxFree)
+        AssertTrue(kxFree > kxLocked, "Mouse toggle knob moves right when mouse is free on 2 screens", "locked=" kxLocked " free=" kxFree)
+        ToggleMouseLock()
+        AssertTrue(MouseLocked, "ToggleMouseLock re-locks mouse")
+        MouseToggleKnob.GetPos(&kxRelocked)
+        AssertEq(kxRelocked, kxLocked, "Mouse toggle knob returns left when mouse is locked")
     } finally {
         DestroyNativePlayer()
         CurrentMode := "pronto"
@@ -526,6 +541,7 @@ TestIdleReturnAndRedesignedPanel() {
         MirrorSourceType := "window"
         MirrorFraming := "adaptar"
         GuidingMouse := false
+        MouseLocked := true
         WidgetCustomPos := false
         LastShownGuiPos := Map()
         LastChipKey := ""

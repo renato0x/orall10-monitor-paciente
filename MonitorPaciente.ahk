@@ -129,6 +129,9 @@ global MainButton := ""
 global AreaButton := ""
 global SecondaryButton := ""
 global MouseButton := ""
+global MouseToggleTrack := ""
+global MouseToggleKnob := ""
+global MouseToggleY := 0
 global NextButton := ""
 global CollapseButton := ""
 global MiniGripBg := ""
@@ -2152,6 +2155,10 @@ HandleSetCursor(wParam, lParam, msg, hwnd) {
         DllCall("user32\SetCursor", "Ptr", hMove)
         return true
     }
+    if IsToggleSwitchCtrl(GuiCtrlFromHwnd(wParam)) {
+        DllCall("user32\SetCursor", "Ptr", hHand)
+        return true
+    }
     for d in MiniGripDots {
         if (IsObject(d) && wParam = d.Hwnd) {
             DllCall("user32\SetCursor", "Ptr", hMove)
@@ -2254,10 +2261,15 @@ CreatePanel() {
 
     ; Rodape
     y += 52 + 40 + 16
+    MouseToggleY := y
     Panel.AddText(PosOpt(0, y - 1, W, 1) " Background" C_BORDER)
-    MouseButton := AddUiButton(Panel, PosOpt(0, y, 189, 40), "Mouse preso na minha tela", C_LAYER, C_SECONDARY, C_TEXT2, ToggleMouseLock)
-    Panel.AddText(PosOpt(189, y, 1, 40) " Background" C_BORDER)
-    NextButton := AddUiButton(Panel, PosOpt(190, y, W - 190, 40), "Próximo vídeo", C_LAYER, C_SECONDARY, C_TEXT2, PlayerNext)
+    MouseButton := AddUiButton(Panel, PosOpt(0, y, 204, 40), "   Mouse nas 2 telas", C_LAYER, C_SECONDARY, C_TEXT2, ToggleMouseLock, "Left")
+    MouseToggleTrack := Panel.AddText(PosOpt(154, y + 10, 38, 20) " Background94A3B8")
+    MouseToggleKnob := Panel.AddText(PosOpt(157, y + 13, 14, 14) " Background" C_ON_DARK)
+    MouseToggleTrack.OnEvent("Click", ToggleMouseLock)
+    MouseToggleKnob.OnEvent("Click", ToggleMouseLock)
+    Panel.AddText(PosOpt(204, y, 1, 40) " Background" C_BORDER)
+    NextButton := AddUiButton(Panel, PosOpt(205, y, W - 205, 40), "Próximo vídeo", C_LAYER, C_SECONDARY, C_TEXT2, PlayerNext)
     Panel.Show("w" Px(W) " h" Px(y + 40) " Hide")
 
     ; Barra recolhida compacta com alca dedicada (20px) a esquerda
@@ -2338,7 +2350,7 @@ UpdateUi() {
         StyleUiButton(SecondaryButton, "Assinar (Toque)", C_SECONDARY, C_SECONDARY_HOVER, C_TEXT, patient != 0)
     }
 
-    StyleUiButton(MouseButton, MouseLocked ? "Mouse preso na minha tela" : "Mouse livre nas duas telas", C_LAYER, C_SECONDARY, C_TEXT2, true)
+    UpdateMouseToggleUi()
     StyleUiButton(NextButton, "Próximo vídeo", C_LAYER, C_SECONDARY, C_TEXT2, CurrentMode = "video" && (PlayerEngine = "nativo" || PlayerEngine = "mpv"))
 
     if isActive {
@@ -2592,6 +2604,25 @@ TogglePanel(*) {
         OpenFloatingMenu()
 }
 
+IsToggleSwitchCtrl(ctrl) {
+    global MouseToggleTrack, MouseToggleKnob
+    return (IsObject(ctrl) && (ctrl = MouseToggleTrack || ctrl = MouseToggleKnob))
+}
+
+UpdateMouseToggleUi() {
+    global MouseButton, MouseToggleTrack, MouseToggleKnob, MouseToggleY, MouseLocked, GuidingMouse
+    if (!IsObject(MouseButton) || !IsObject(MouseToggleTrack) || !IsObject(MouseToggleKnob))
+        return
+    isFree := (!MouseLocked || GuidingMouse)
+    trackBg := isFree ? C_PRIMARY : "94A3B8"
+    knobX := isFree ? 175 : 157
+    StyleUiButton(MouseButton, "   Mouse nas 2 telas", C_LAYER, C_SECONDARY, isFree ? C_PRIMARY : C_TEXT2, true)
+    MouseToggleTrack.Opt("Background" trackBg)
+    MouseToggleTrack.Redraw()
+    MouseToggleKnob.Move(Px(knobX), Px(MouseToggleY + 13), Px(14), Px(14))
+    MouseToggleKnob.Redraw()
+}
+
 IsUiButtonCtrl(ctrl) {
     global UiButtons
     return (IsObject(ctrl) && UiButtons.Has(ctrl.Hwnd))
@@ -2607,7 +2638,7 @@ DragPanel(wParam, lParam, msg, hwnd) {
             return
         }
         ctrl := GuiCtrlFromHwnd(hwnd)
-        if (IsObject(ctrl) && (ctrl is Gui.Text) && ctrl.Gui = guiObj && !IsUiButtonCtrl(ctrl)) {
+        if (IsObject(ctrl) && (ctrl is Gui.Text) && ctrl.Gui = guiObj && !IsUiButtonCtrl(ctrl) && !IsToggleSwitchCtrl(ctrl)) {
             PostMessage(0x00A1, 2, 0, , "ahk_id " guiObj.Hwnd)
             return
         }
